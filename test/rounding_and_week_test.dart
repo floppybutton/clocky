@@ -185,6 +185,10 @@ void main() {
 
       expect(
         csv,
+        contains('Date,Actual Clock In,Adjusted Clock In,In Overridden'),
+      );
+      expect(
+        csv,
         contains(
           '2026-12-22,08:04:15,08:06,No,12:01:10,12:00,Yes,3h 54m,3.90,"Client ""Alpha"", phase 1"',
         ),

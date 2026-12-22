@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +15,9 @@ import '../dashboard/week_goal_sheet.dart';
 import 'shift_editor_sheet.dart';
 
 class TimeCardsScreen extends StatefulWidget {
-  const TimeCardsScreen({super.key});
+  const TimeCardsScreen({super.key, this.safeTopInset = 0});
+
+  final double safeTopInset;
 
   @override
   State<TimeCardsScreen> createState() => _TimeCardsScreenState();
@@ -130,7 +134,13 @@ class _TimeCardsScreenState extends State<TimeCardsScreen>
     final rangeStr =
         '${DateFormat('MMM d').format(weekStart)} – ${DateFormat('MMM d, yyyy').format(weekEndDisplay)}';
 
-    final topInset = MediaQuery.paddingOf(context).top;
+    final topInset = math.max(
+      widget.safeTopInset,
+      math.max(
+        MediaQuery.paddingOf(context).top,
+        MediaQuery.viewPaddingOf(context).top,
+      ),
+    );
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Stack(
@@ -515,7 +525,7 @@ class _TimeCardsScreenState extends State<TimeCardsScreen>
                                                           const EdgeInsets.only(
                                                               top: 2),
                                                       child: Text(
-                                                        'Raw $rawIn – $rawOut',
+                                                        'Actual $rawIn – $rawOut',
                                                         style: TextStyle(
                                                           fontSize: 11.5,
                                                           color: p

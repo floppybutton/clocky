@@ -26,7 +26,7 @@ class CsvExporter {
 
     final buffer = StringBuffer();
     buffer.writeln(
-      'Date,Raw Clock In,Aligned Clock In,In Overridden,Raw Clock Out,Aligned Clock Out,Out Overridden,Duration (H:M),Decimal Hours,Note',
+      'Date,Actual Clock In,Adjusted Clock In,In Overridden,Actual Clock Out,Adjusted Clock Out,Out Overridden,Duration (H:M),Decimal Hours,Note',
     );
 
     var totalMinutes = 0;

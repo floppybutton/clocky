@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -15,10 +17,12 @@ import 'week_goal_sheet.dart';
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
     super.key,
+    this.safeTopInset = 0,
     required this.onOpenTimeCards,
     required this.onOpenSettings,
   });
 
+  final double safeTopInset;
   final VoidCallback onOpenTimeCards;
   final VoidCallback onOpenSettings;
 
@@ -92,7 +96,13 @@ class DashboardScreen extends StatelessWidget {
     final weekRangeStr =
         '${DateFormat('MMM d').format(metrics.weekStart)} – ${DateFormat('MMM d').format(weekEndDisplay)}';
 
-    final topInset = MediaQuery.paddingOf(context).top;
+    final topInset = math.max(
+      safeTopInset,
+      math.max(
+        MediaQuery.paddingOf(context).top,
+        MediaQuery.viewPaddingOf(context).top,
+      ),
+    );
 
     return ListView(
       primary: false,
@@ -281,7 +291,7 @@ class DashboardScreen extends StatelessWidget {
                                         use24Hour,
                                         settings.showRawTimestamps,
                                       )
-                                    : 'Aligns punches to ${RoundingEngine.incrementLabel(settings.defaultRoundingMinutes)}',
+                                    : 'Adjusts punches to ${RoundingEngine.incrementLabel(settings.defaultRoundingMinutes)}',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 12.5,
@@ -743,7 +753,7 @@ class DashboardScreen extends StatelessWidget {
                                           ),
                                           if (settings.showRawTimestamps)
                                             Text(
-                                              'Raw $rawInText – $rawOutText',
+                                              'Actual $rawInText – $rawOutText',
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 color: p.inkSecondary,
@@ -830,6 +840,6 @@ class DashboardScreen extends StatelessWidget {
     if (alignedStr == rawStr) {
       return 'In since $alignedStr${active.clockInOverridden ? ' (Exact)' : ''}';
     }
-    return 'Aligned $alignedStr · raw $rawStr';
+    return 'Adjusted $alignedStr · actual $rawStr';
   }
 }

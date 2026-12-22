@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +13,9 @@ import '../../state/clocky_controller.dart';
 import '../time_pickers/clocky_time_picker.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.safeTopInset = 0});
+
+  final double safeTopInset;
 
   Future<void> _exportAllCsv(
     BuildContext context,
@@ -62,7 +66,13 @@ class SettingsScreen extends StatelessWidget {
     final p = ClockyPalette.of(context);
     final use24Hour = MediaQuery.alwaysUse24HourFormatOf(context);
 
-    final topInset = MediaQuery.paddingOf(context).top;
+    final topInset = math.max(
+      safeTopInset,
+      math.max(
+        MediaQuery.paddingOf(context).top,
+        MediaQuery.viewPaddingOf(context).top,
+      ),
+    );
 
     return ListView(
       primary: false,
@@ -191,7 +201,7 @@ class SettingsScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Punch Alignment & Rounding',
+                              'Punch Adjustment & Rounding',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                           ),
@@ -242,7 +252,7 @@ class SettingsScreen extends StatelessWidget {
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          'Show raw punch timestamps',
+                          'Show actual punch timestamps',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -250,7 +260,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ),
                         subtitle: Text(
-                          'Display exact clock-in/out times alongside aligned times',
+                          'Display actual clock-in/out times alongside adjusted times',
                           style: TextStyle(fontSize: 12, color: p.inkSecondary),
                         ),
                         value: settings.showRawTimestamps,
@@ -684,7 +694,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Includes raw timestamps, aligned times, overrides, durations, and decimal hours.',
+                        'Includes actual timestamps, adjusted times, overrides, durations, and decimal hours.',
                         style: TextStyle(
                           fontSize: 12,
                           color: p.highlightCardMuted,

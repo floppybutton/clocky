@@ -46,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('8:06 AM'), findsWidgets);
-    expect(find.textContaining('Raw 8:04 AM'), findsOneWidget);
+    expect(find.textContaining('Actual 8:04 AM'), findsOneWidget);
 
     // Tap shift to edit: Auto-Align switch starts ON (true), turning it OFF enables Manual Exact
     await tester.tap(find.textContaining('8:06 AM').first);

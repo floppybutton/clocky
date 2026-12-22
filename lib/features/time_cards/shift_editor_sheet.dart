@@ -311,7 +311,7 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
                       children: [
                         Text(
                           _autoAlignEnabled
-                              ? 'Auto-Align: ${RoundingEngine.incrementLabel(_roundingMin)}'
+                              ? 'Auto-Adjust: ${RoundingEngine.incrementLabel(_roundingMin)}'
                               : 'Manual Mode: Exact Times',
                           style: TextStyle(
                             fontSize: 13,
@@ -386,7 +386,7 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
                     use24Hour: use24Hour,
                   ),
                   rawText:
-                      'Raw ${RoundingEngine.formatClockTime(_rawIn, use24Hour: use24Hour)}',
+                      'Actual ${RoundingEngine.formatClockTime(_rawIn, use24Hour: use24Hour)}',
                   isOverridden: _inOverrideExact && _roundingMin > 0,
                   onTap: _pickClockIn,
                 ),
@@ -402,7 +402,7 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
                         )
                       : 'Active',
                   rawText: _hasClockOut && _rawOut != null
-                      ? 'Raw ${RoundingEngine.formatClockTime(_rawOut!, use24Hour: use24Hour)}'
+                      ? 'Actual ${RoundingEngine.formatClockTime(_rawOut!, use24Hour: use24Hour)}'
                       : 'Still clocked in',
                   isOverridden:
                       _hasClockOut && _outOverrideExact && _roundingMin > 0,

@@ -197,7 +197,7 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
                     const SizedBox(height: 2),
                     Text(
                       showsRoundingNote
-                          ? 'Selected ${_formatTime(_hour24, _minute)} → aligns to ${_formatTime(previewAligned.hour, previewAligned.minute)}'
+                          ? 'Selected ${_formatTime(_hour24, _minute)} → adjusts to ${_formatTime(previewAligned.hour, previewAligned.minute)}'
                           : 'Selected ${_formatTime(_hour24, _minute)}',
                       style: TextStyle(
                         fontSize: 12,
