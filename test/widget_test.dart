@@ -1,0 +1,115 @@
+import 'package:clocky/app/clocky_app.dart';
+import 'package:clocky/data/repositories/clocky_repository.dart';
+import 'package:clocky/data/repositories/settings_repository.dart';
+import 'package:clocky/state/clocky_controller.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('Clock In/Out aligns to 0.1h, updates remaining hours, and supports overrides & pickers',
+      (WidgetTester tester) async {
+    var fakeNow = DateTime(2026, 12, 22, 8, 4, 10); // rounds to 8:06 AM
+    final controller = ClockyController(
+      repository: InMemoryClockyRepository(),
+      settingsRepository: InMemorySettingsRepository(),
+      nowProvider: () => fakeNow,
+      enableLiveTicker: false,
+    );
+    await controller.load();
+
+    await tester.pumpWidget(ClockyApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    // Overview shows quotas and 40h remaining
+    expect(find.text('Daily Quota'), findsOneWidget);
+    expect(find.text('Weekly Quota'), findsOneWidget);
+    expect(find.text('40h 00m'), findsOneWidget);
+
+    // Clock In at 8:04 AM -> aligns to 8:06 AM
+    await tester.tap(find.byKey(const Key('clock_action_button')));
+    await tester.pumpAndSettle();
+
+    expect(controller.isClockedIn, isTrue);
+    expect(controller.activeShift!.alignedClockIn, DateTime(2026, 12, 22, 8, 6));
+    expect(find.text('Clock Out'), findsOneWidget);
+
+    // Advance time to 12:02 PM -> aligns to 12:00 PM (3h 54m worked)
+    fakeNow = DateTime(2026, 12, 22, 12, 2, 0);
+    await tester.tap(find.byKey(const Key('clock_action_button')));
+    await tester.pumpAndSettle();
+
+    expect(controller.isClockedIn, isFalse);
+    expect(find.text('36h 06m'), findsOneWidget); // 40h - 3h 54m
+
+    // Open Time Cards tab and verify shift appears with raw & aligned timestamps
+    await tester.tap(find.text('Time Cards'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('8:06 AM'), findsWidgets);
+    expect(find.textContaining('Raw 8:04 AM'), findsOneWidget);
+
+    // Tap shift to edit and toggle manual exact override
+    await tester.tap(find.textContaining('8:06 AM').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('shift_override_switch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('EXACT'), findsOneWidget);
+
+    // Open Settings tab, switch to Typed Entry, and open picker preview
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Typed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('typed_hour_field')), findsOneWidget);
+    expect(find.byKey(const Key('typed_minute_field')), findsOneWidget);
+  });
+
+  testWidgets('Holiday Week badge wraps cleanly without overflow on narrow phones',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final now = DateTime(2026, 12, 22, 14, 0);
+    final controller = ClockyController(
+      repository: InMemoryClockyRepository(),
+      settingsRepository: InMemorySettingsRepository(),
+      nowProvider: () => now,
+      enableLiveTicker: false,
+    );
+    await controller.load();
+    await controller.setWeekGoal(
+      weekStart: DateTime(2026, 12, 21),
+      targetMinutes: 24 * 60,
+      label: 'Holiday Week',
+    );
+
+    await tester.pumpWidget(ClockyApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Holiday Week'), findsOneWidget);
+    expect(find.text('24h 00m'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Switching from Holiday Week -> 40h Standard clears label & custom override
+    await tester.tap(find.byKey(const Key('adjust_week_goal_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('40h Standard'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 40h 00m'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Holiday Week'), findsNothing);
+    expect(find.text('Custom Goal'), findsNothing);
+    expect(find.text('40h 00m'), findsOneWidget);
+  });
+}

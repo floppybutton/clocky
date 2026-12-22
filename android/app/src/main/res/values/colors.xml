@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_bg">#272242</color>
+    <color name="ic_launcher_background">#272242</color>
+    <!-- Warm Day (Light) Home Screen Widget colors -->
+    <color name="widget_title">#7B636A</color>
+    <color name="widget_status">#33232A</color>
+    <color name="widget_today">#5B444B</color>
+    <color name="widget_week">#B85D43</color>
+    <color name="widget_action_ink">#331F23</color>
+</resources>
