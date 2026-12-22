@@ -1,0 +1,68 @@
+workflows:
+  # 1. Unsigned iOS build verification (works immediately without an Apple Developer account)
+  ios-unsigned-check:
+    name: Clocky iOS Build Check (Unsigned)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter dependencies
+        script: flutter pub get
+      - name: Run static analysis & tests
+        script: |
+          flutter analyze
+          flutter test
+      - name: Build unsigned iOS release app
+        script: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA artifact
+        script: |
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa && zip -r Clocky-v1.0.0-unsigned.ipa Payload
+    artifacts:
+      - build/ios/ipa/*.ipa
+
+  # 2. Signed iOS TestFlight / App Store release build
+  # Setup in Codemagic UI:
+  #   1. Integrations -> App Store Connect -> connect your Apple API key (name it "clocky_asc")
+  #   2. Replace BUNDLE_ID below with your permanent Apple Bundle ID before first publish
+  ios-release:
+    name: Clocky iOS Release (TestFlight / App Store)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: clocky_asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.clocky.clocky
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter dependencies
+        script: flutter pub get
+      - name: Run static analysis & tests
+        script: |
+          flutter analyze
+          flutter test
+      - name: Install CocoaPods dependencies
+        script: |
+          find . -name "Podfile" -execdir pod install \;
+      - name: Apply Xcode code signing settings
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          flutter build ipa --release \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
