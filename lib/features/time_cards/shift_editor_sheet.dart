@@ -111,13 +111,13 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
     return RoundingEngine.align(_rawOut!, _roundingMin);
   }
 
-  bool get _allOverridden =>
-      _inOverrideExact && (!_hasClockOut || _outOverrideExact);
+  bool get _autoAlignEnabled =>
+      !_inOverrideExact && (!_hasClockOut || !_outOverrideExact);
 
-  void _toggleAllRoundingOverride(bool useExact) {
+  void _toggleAutoAlign(bool autoAlign) {
     setState(() {
-      _inOverrideExact = useExact;
-      _outOverrideExact = useExact;
+      _inOverrideExact = !autoAlign;
+      _outOverrideExact = !autoAlign;
     });
   }
 
@@ -236,7 +236,7 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
   Widget build(BuildContext context) {
     final p = ClockyPalette.of(context);
     final dateFmt = DateFormat('EEE, MMM d, yyyy');
-    final timeFmt = DateFormat('h:mm a');
+    final use24Hour = MediaQuery.alwaysUse24HourFormatOf(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     final alignedIn = _alignedIn();
@@ -287,7 +287,7 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
           ),
           const SizedBox(height: 12),
 
-          // Readily visible Rounding / Exact Override bar
+          // Readily visible Auto-Align toggle (ON = Auto-Align, OFF = Manual Exact)
           if (_roundingMin > 0)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -298,11 +298,11 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
               child: Row(
                 children: [
                   Icon(
-                    _allOverridden
-                        ? Icons.tune_rounded
-                        : Icons.auto_fix_high_rounded,
+                    _autoAlignEnabled
+                        ? Icons.auto_fix_high_rounded
+                        : Icons.tune_rounded,
                     size: 18,
-                    color: p.peachAccent,
+                    color: p.accentStrong,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -310,9 +310,9 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _allOverridden
-                              ? 'Manual Override: Exact Times'
-                              : 'Auto-Align: ${RoundingEngine.incrementLabel(_roundingMin)}',
+                          _autoAlignEnabled
+                              ? 'Auto-Align: ${RoundingEngine.incrementLabel(_roundingMin)}'
+                              : 'Manual Mode: Exact Times',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -320,9 +320,9 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
                           ),
                         ),
                         Text(
-                          _allOverridden
-                              ? 'Ignoring rounding rule for this entry'
-                              : 'Toggle to enter exact minutes instead',
+                          _autoAlignEnabled
+                              ? 'Turn off to enter exact minutes manually'
+                              : 'Rounding disabled for this entry',
                           style: TextStyle(fontSize: 11, color: p.inkSecondary),
                         ),
                       ],
@@ -330,8 +330,8 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
                   ),
                   Switch(
                     key: const Key('shift_override_switch'),
-                    value: _allOverridden,
-                    onChanged: _toggleAllRoundingOverride,
+                    value: _autoAlignEnabled,
+                    onChanged: _toggleAutoAlign,
                   ),
                 ],
               ),
@@ -381,8 +381,12 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
               Expanded(
                 child: _TimeSlotTile(
                   label: 'CLOCK IN',
-                  alignedText: timeFmt.format(alignedIn),
-                  rawText: 'Raw ${timeFmt.format(_rawIn)}',
+                  alignedText: RoundingEngine.formatClockTime(
+                    alignedIn,
+                    use24Hour: use24Hour,
+                  ),
+                  rawText:
+                      'Raw ${RoundingEngine.formatClockTime(_rawIn, use24Hour: use24Hour)}',
                   isOverridden: _inOverrideExact && _roundingMin > 0,
                   onTap: _pickClockIn,
                 ),
@@ -392,10 +396,13 @@ class _ShiftEditorSheetState extends State<_ShiftEditorSheet> {
                 child: _TimeSlotTile(
                   label: 'CLOCK OUT',
                   alignedText: _hasClockOut && alignedOut != null
-                      ? timeFmt.format(alignedOut)
+                      ? RoundingEngine.formatClockTime(
+                          alignedOut,
+                          use24Hour: use24Hour,
+                        )
                       : 'Active',
                   rawText: _hasClockOut && _rawOut != null
-                      ? 'Raw ${timeFmt.format(_rawOut!)}'
+                      ? 'Raw ${RoundingEngine.formatClockTime(_rawOut!, use24Hour: use24Hour)}'
                       : 'Still clocked in',
                   isOverridden:
                       _hasClockOut && _outOverrideExact && _roundingMin > 0,

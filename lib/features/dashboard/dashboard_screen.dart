@@ -85,7 +85,7 @@ class DashboardScreen extends StatelessWidget {
     final settings = controller.settings;
     final now = controller.now;
 
-    final timeFmt = DateFormat('h:mm a');
+    final use24Hour = MediaQuery.alwaysUse24HourFormatOf(context);
     final weekEndDisplay = metrics.weekEndExclusive.subtract(
       const Duration(days: 1),
     );
@@ -254,7 +254,10 @@ class DashboardScreen extends StatelessWidget {
                                     ? RoundingEngine.formatStopwatch(
                                         active.liveElapsedAt(now),
                                       )
-                                    : timeFmt.format(now),
+                                    : RoundingEngine.formatClockTime(
+                                        now,
+                                        use24Hour: use24Hour,
+                                      ),
                                 style: const TextStyle(
                                   fontSize: 38,
                                   fontWeight: FontWeight.w800,
@@ -275,7 +278,7 @@ class DashboardScreen extends StatelessWidget {
                                 active != null
                                     ? _activeSubtitle(
                                         active,
-                                        timeFmt,
+                                        use24Hour,
                                         settings.showRawTimestamps,
                                       )
                                     : 'Aligns punches to ${RoundingEngine.incrementLabel(settings.defaultRoundingMinutes)}',
@@ -683,13 +686,25 @@ class DashboardScreen extends StatelessWidget {
                       else
                         ...todayShifts.map((shift) {
                           final duration = shift.alignedDurationAt(now);
-                          final inText = timeFmt.format(shift.alignedClockIn);
+                          final inText = RoundingEngine.formatClockTime(
+                            shift.alignedClockIn,
+                            use24Hour: use24Hour,
+                          );
                           final outText = shift.alignedClockOut != null
-                              ? timeFmt.format(shift.alignedClockOut!)
+                              ? RoundingEngine.formatClockTime(
+                                  shift.alignedClockOut!,
+                                  use24Hour: use24Hour,
+                                )
                               : 'Now';
-                          final rawInText = timeFmt.format(shift.rawClockIn);
+                          final rawInText = RoundingEngine.formatClockTime(
+                            shift.rawClockIn,
+                            use24Hour: use24Hour,
+                          );
                           final rawOutText = shift.rawClockOut != null
-                              ? timeFmt.format(shift.rawClockOut!)
+                              ? RoundingEngine.formatClockTime(
+                                  shift.rawClockOut!,
+                                  use24Hour: use24Hour,
+                                )
                               : 'Active';
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8),
@@ -798,14 +813,20 @@ class DashboardScreen extends StatelessWidget {
 
   String _activeSubtitle(
     ShiftEntry active,
-    DateFormat timeFmt,
+    bool use24Hour,
     bool showRaw,
   ) {
-    final alignedStr = timeFmt.format(active.alignedClockIn);
+    final alignedStr = RoundingEngine.formatClockTime(
+      active.alignedClockIn,
+      use24Hour: use24Hour,
+    );
     if (!showRaw) {
       return 'In since $alignedStr';
     }
-    final rawStr = timeFmt.format(active.rawClockIn);
+    final rawStr = RoundingEngine.formatClockTime(
+      active.rawClockIn,
+      use24Hour: use24Hour,
+    );
     if (alignedStr == rawStr) {
       return 'In since $alignedStr${active.clockInOverridden ? ' (Exact)' : ''}';
     }

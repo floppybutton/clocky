@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:intl/intl.dart';
 
 import '../core/time/rounding_engine.dart';
 import '../core/time/week_calculator.dart';
@@ -83,8 +82,11 @@ class LocalClockyNotificationService implements ClockyNotificationService {
       return;
     }
 
-    final timeFmt = DateFormat('h:mm a');
-    final alignedInStr = timeFmt.format(activeShift.alignedClockIn);
+    final use24h = PlatformDispatcher.instance.alwaysUse24HourFormat;
+    final alignedInStr = RoundingEngine.formatClockTime(
+      activeShift.alignedClockIn,
+      use24Hour: use24h,
+    );
     final title = 'Clocked In · Since $alignedInStr';
 
     final parts = <String>[];

@@ -8,16 +8,19 @@ import '../../app/theme/clocky_theme.dart';
 import '../../core/time/rounding_engine.dart';
 import '../../data/models/app_settings.dart';
 
-/// Shows a Twilight/Morning Mist time picker sheet supporting Rolling Wheel,
-/// Clock Face, and Typed Entry, defaulting to [initialMethod] with an instant
-/// in-sheet switcher.
+/// Shows a Cool Night / Warm Day time picker sheet supporting Rolling Wheel,
+/// Clock Face, and Typed Entry. Automatically detects 24-hour vs 12-hour format
+/// from the device's system clock setting unless [use24Hour] is explicitly passed.
 Future<TimeOfDay?> showClockyTimePicker({
   required BuildContext context,
   required TimeOfDay initialTime,
   required TimeInputMethod initialMethod,
   required String title,
   int previewRoundingMinutes = 0,
+  bool? use24Hour,
 }) {
+  final resolved24h =
+      use24Hour ?? MediaQuery.alwaysUse24HourFormatOf(context);
   return showModalBottomSheet<TimeOfDay>(
     context: context,
     isScrollControlled: true,
@@ -27,6 +30,7 @@ Future<TimeOfDay?> showClockyTimePicker({
       initialMethod: initialMethod,
       title: title,
       previewRoundingMinutes: previewRoundingMinutes,
+      use24Hour: resolved24h,
     ),
   );
 }
@@ -37,12 +41,14 @@ class _ClockyTimePickerSheet extends StatefulWidget {
     required this.initialMethod,
     required this.title,
     required this.previewRoundingMinutes,
+    required this.use24Hour,
   });
 
   final TimeOfDay initialTime;
   final TimeInputMethod initialMethod;
   final String title;
   final int previewRoundingMinutes;
+  final bool use24Hour;
 
   @override
   State<_ClockyTimePickerSheet> createState() => _ClockyTimePickerSheetState();
@@ -63,6 +69,7 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
   // Clock face state
   bool _selectingHours = true;
 
+  bool get _is24h => widget.use24Hour;
   bool get _isPm => _hour24 >= 12;
   int get _hour12 {
     final h = _hour24 % 12;
@@ -76,10 +83,14 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
     _hour24 = widget.initialTime.hour;
     _minute = widget.initialTime.minute;
 
-    _hourWheelCtrl = FixedExtentScrollController(initialItem: _hour12 - 1);
+    _hourWheelCtrl = FixedExtentScrollController(
+      initialItem: _is24h ? _hour24 : _hour12 - 1,
+    );
     _minuteWheelCtrl = FixedExtentScrollController(initialItem: _minute);
     _periodWheelCtrl = FixedExtentScrollController(initialItem: _isPm ? 1 : 0);
-    _hourTextCtrl = TextEditingController(text: _hour12.toString());
+    _hourTextCtrl = TextEditingController(
+      text: _is24h ? _hour24.toString().padLeft(2, '0') : _hour12.toString(),
+    );
     _minuteTextCtrl =
         TextEditingController(text: _minute.toString().padLeft(2, '0'));
   }
@@ -95,17 +106,24 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
   }
 
   void _syncControllers() {
-    _hourTextCtrl.text = _hour12.toString();
+    _hourTextCtrl.text =
+        _is24h ? _hour24.toString().padLeft(2, '0') : _hour12.toString();
     _minuteTextCtrl.text = _minute.toString().padLeft(2, '0');
     if (_hourWheelCtrl.hasClients) {
-      _hourWheelCtrl.jumpToItem(_hour12 - 1);
+      _hourWheelCtrl.jumpToItem(_is24h ? _hour24 : _hour12 - 1);
     }
     if (_minuteWheelCtrl.hasClients) {
       _minuteWheelCtrl.jumpToItem(_minute);
     }
-    if (_periodWheelCtrl.hasClients) {
+    if (!_is24h && _periodWheelCtrl.hasClients) {
       _periodWheelCtrl.jumpToItem(_isPm ? 1 : 0);
     }
+  }
+
+  void _setHour24(int h24) {
+    setState(() {
+      _hour24 = h24.clamp(0, 23);
+    });
   }
 
   void _setHour12(int h12, {bool? pm}) {
@@ -131,10 +149,12 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncControllers());
   }
 
-  String _formatTimeOfDay(int hour24, int minute) {
-    final period = hour24 >= 12 ? 'PM' : 'AM';
-    final h12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
-    return '$h12:${minute.toString().padLeft(2, '0')} $period';
+  String _formatTime(int hour24, int minute) {
+    return RoundingEngine.formatHourMinute(
+      hour24,
+      minute,
+      use24Hour: _is24h,
+    );
   }
 
   @override
@@ -177,12 +197,12 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
                     const SizedBox(height: 2),
                     Text(
                       showsRoundingNote
-                          ? 'Selected ${_formatTimeOfDay(_hour24, _minute)} → aligns to ${_formatTimeOfDay(previewAligned.hour, previewAligned.minute)}'
-                          : 'Selected ${_formatTimeOfDay(_hour24, _minute)}',
+                          ? 'Selected ${_formatTime(_hour24, _minute)} → aligns to ${_formatTime(previewAligned.hour, previewAligned.minute)}'
+                          : 'Selected ${_formatTime(_hour24, _minute)}',
                       style: TextStyle(
                         fontSize: 12,
                         color: showsRoundingNote
-                            ? p.peachAccent
+                            ? p.accentStrong
                             : p.inkSecondary,
                         fontWeight: FontWeight.w600,
                         fontFeatures: ClockyTheme.tabularFeatures,
@@ -258,7 +278,7 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
               Expanded(
                 flex: 2,
                 child: BorderlessPillButton(
-                  label: 'Set ${_formatTimeOfDay(_hour24, _minute)}',
+                  label: 'Set ${_formatTime(_hour24, _minute)}',
                   icon: Icons.check_rounded,
                   expanded: true,
                   onPressed: () {
@@ -276,6 +296,7 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
   }
 
   Widget _buildWheelPicker(ClockyPalette p) {
+    final hourCount = _is24h ? 24 : 12;
     return SizedBox(
       key: const ValueKey('wheel_picker'),
       height: 196,
@@ -292,7 +313,7 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
           ),
           Row(
             children: [
-              // Hour 1..12
+              // Hour (00..23 in 24h mode, 1..12 in 12h mode)
               Expanded(
                 child: ListWheelScrollView.useDelegate(
                   controller: _hourWheelCtrl,
@@ -301,13 +322,19 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
                   diameterRatio: 1.5,
                   physics: const FixedExtentScrollPhysics(),
                   onSelectedItemChanged: (idx) {
-                    _setHour12((idx % 12) + 1);
+                    if (_is24h) {
+                      _setHour24(idx % 24);
+                    } else {
+                      _setHour12((idx % 12) + 1);
+                    }
                   },
                   childDelegate: ListWheelChildLoopingListDelegate(
-                    children: List.generate(12, (i) {
+                    children: List.generate(hourCount, (i) {
+                      final label =
+                          _is24h ? i.toString().padLeft(2, '0') : '${i + 1}';
                       return Center(
                         child: Text(
-                          '${i + 1}',
+                          label,
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
@@ -354,31 +381,32 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
                   ),
                 ),
               ),
-              // AM / PM
-              Expanded(
-                child: ListWheelScrollView(
-                  controller: _periodWheelCtrl,
-                  itemExtent: 42,
-                  perspective: 0.003,
-                  diameterRatio: 1.5,
-                  physics: const FixedExtentScrollPhysics(),
-                  onSelectedItemChanged: (idx) {
-                    _setHour12(_hour12, pm: idx == 1);
-                  },
-                  children: ['AM', 'PM'].map((label) {
-                    return Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: p.peachAccent,
+              // AM / PM (only in 12-hour mode)
+              if (!_is24h)
+                Expanded(
+                  child: ListWheelScrollView(
+                    controller: _periodWheelCtrl,
+                    itemExtent: 42,
+                    perspective: 0.003,
+                    diameterRatio: 1.5,
+                    physics: const FixedExtentScrollPhysics(),
+                    onSelectedItemChanged: (idx) {
+                      _setHour12(_hour12, pm: idx == 1);
+                    },
+                    children: ['AM', 'PM'].map((label) {
+                      return Center(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: p.accentStrong,
+                          ),
                         ),
-                      ),
-                    );
-                  }).toList(),
+                      );
+                    }).toList(),
+                  ),
                 ),
-              ),
             ],
           ),
         ],
@@ -387,16 +415,20 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
   }
 
   Widget _buildClockFacePicker(ClockyPalette p) {
+    final hourDisplay = _is24h
+        ? _hour24.toString().padLeft(2, '0')
+        : _hour12.toString().padLeft(2, '0');
+
     return Column(
       key: const ValueKey('clock_face_picker'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Digital readout pills to toggle Hour vs Minute + AM/PM
+        // Digital readout pills to toggle Hour vs Minute (+ AM/PM in 12h mode)
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             _DialPartPill(
-              text: _hour12.toString().padLeft(2, '0'),
+              text: hourDisplay,
               selected: _selectingHours,
               onTap: () => setState(() => _selectingHours = true),
             ),
@@ -416,34 +448,43 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
               selected: !_selectingHours,
               onTap: () => setState(() => _selectingHours = false),
             ),
-            const SizedBox(width: 14),
-            Column(
-              children: [
-                _PeriodMiniPill(
-                  label: 'AM',
-                  selected: !_isPm,
-                  onTap: () => _setHour12(_hour12, pm: false),
-                ),
-                const SizedBox(height: 6),
-                _PeriodMiniPill(
-                  label: 'PM',
-                  selected: _isPm,
-                  onTap: () => _setHour12(_hour12, pm: true),
-                ),
-              ],
-            ),
+            if (!_is24h) ...[
+              const SizedBox(width: 14),
+              Column(
+                children: [
+                  _PeriodMiniPill(
+                    label: 'AM',
+                    selected: !_isPm,
+                    onTap: () => _setHour12(_hour12, pm: false),
+                  ),
+                  const SizedBox(height: 6),
+                  _PeriodMiniPill(
+                    label: 'PM',
+                    selected: _isPm,
+                    onTap: () => _setHour12(_hour12, pm: true),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 14),
         SizedBox(
-          width: 224,
-          height: 224,
+          width: _is24h ? 244 : 224,
+          height: _is24h ? 244 : 224,
           child: _InteractiveClockDial(
+            use24Hour: _is24h,
             selectingHours: _selectingHours,
-            selectedValue: _selectingHours ? _hour12 : _minute,
+            selectedValue: _selectingHours
+                ? (_is24h ? _hour24 : _hour12)
+                : _minute,
             onChanged: (val, isEnd) {
               if (_selectingHours) {
-                _setHour12(val);
+                if (_is24h) {
+                  _setHour24(val);
+                } else {
+                  _setHour12(val);
+                }
                 if (isEnd) {
                   setState(() => _selectingHours = false);
                 }
@@ -496,7 +537,12 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
                   ),
                   onChanged: (val) {
                     final parsed = int.tryParse(val);
-                    if (parsed != null && parsed >= 1 && parsed <= 12) {
+                    if (parsed == null) return;
+                    if (_is24h) {
+                      if (parsed >= 0 && parsed <= 23) {
+                        _setHour24(parsed);
+                      }
+                    } else if (parsed >= 1 && parsed <= 12) {
                       _setHour12(parsed);
                     }
                   },
@@ -548,27 +594,31 @@ class _ClockyTimePickerSheetState extends State<_ClockyTimePickerSheet> {
                   },
                 ),
               ),
-              const SizedBox(width: 14),
-              Column(
-                children: [
-                  _PeriodMiniPill(
-                    label: 'AM',
-                    selected: !_isPm,
-                    onTap: () => _setHour12(_hour12, pm: false),
-                  ),
-                  const SizedBox(height: 8),
-                  _PeriodMiniPill(
-                    label: 'PM',
-                    selected: _isPm,
-                    onTap: () => _setHour12(_hour12, pm: true),
-                  ),
-                ],
-              ),
+              if (!_is24h) ...[
+                const SizedBox(width: 14),
+                Column(
+                  children: [
+                    _PeriodMiniPill(
+                      label: 'AM',
+                      selected: !_isPm,
+                      onTap: () => _setHour12(_hour12, pm: false),
+                    ),
+                    const SizedBox(height: 8),
+                    _PeriodMiniPill(
+                      label: 'PM',
+                      selected: _isPm,
+                      onTap: () => _setHour12(_hour12, pm: true),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            'Enter hours (1–12) and minutes (00–59)',
+            _is24h
+                ? 'Enter hours (00–23) and minutes (00–59)'
+                : 'Enter hours (1–12) and minutes (00–59)',
             style: TextStyle(fontSize: 12, color: p.inkSecondary),
           ),
         ],
@@ -652,11 +702,13 @@ class _PeriodMiniPill extends StatelessWidget {
 
 class _InteractiveClockDial extends StatelessWidget {
   const _InteractiveClockDial({
+    required this.use24Hour,
     required this.selectingHours,
     required this.selectedValue,
     required this.onChanged,
   });
 
+  final bool use24Hour;
   final bool selectingHours;
   final int selectedValue;
   final void Function(int value, bool isEnd) onChanged;
@@ -665,14 +717,25 @@ class _InteractiveClockDial extends StatelessWidget {
     final center = Offset(size.width / 2, size.height / 2);
     final dx = localPos.dx - center.dx;
     final dy = localPos.dy - center.dy;
-    // Angle with 12 o'clock = 0 radians, increasing clockwise
+    final dist = math.sqrt(dx * dx + dy * dy);
+    final radius = size.width / 2;
+
     var angle = math.atan2(dy, dx) + math.pi / 2;
     if (angle < 0) angle += 2 * math.pi;
 
     if (selectingHours) {
       final step = (angle / (2 * math.pi) * 12).round() % 12;
-      final hour12 = step == 0 ? 12 : step;
-      onChanged(hour12, isEnd);
+      if (use24Hour) {
+        // Outer ring = 00, 13..23; Inner ring = 12, 1..11 (Android Material 24h standard)
+        final isInnerRing = dist < radius * 0.65;
+        final hour24 = isInnerRing
+            ? (step == 0 ? 12 : step)
+            : (step == 0 ? 0 : step + 12);
+        onChanged(hour24, isEnd);
+      } else {
+        final hour12 = step == 0 ? 12 : step;
+        onChanged(hour12, isEnd);
+      }
     } else {
       final minute = (angle / (2 * math.pi) * 60).round() % 60;
       onChanged(minute, isEnd);
@@ -686,12 +749,14 @@ class _InteractiveClockDial extends StatelessWidget {
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
         return GestureDetector(
-          onPanUpdate: (d) => _handlePointer(d.localPosition, size, isEnd: false),
+          onPanUpdate: (d) =>
+              _handlePointer(d.localPosition, size, isEnd: false),
           onPanEnd: (_) => onChanged(selectedValue, true),
           onTapUp: (d) => _handlePointer(d.localPosition, size, isEnd: true),
           child: CustomPaint(
             size: size,
             painter: _ClockDialPainter(
+              use24Hour: use24Hour,
               selectingHours: selectingHours,
               selectedValue: selectedValue,
               palette: p,
@@ -705,36 +770,43 @@ class _InteractiveClockDial extends StatelessWidget {
 
 class _ClockDialPainter extends CustomPainter {
   const _ClockDialPainter({
+    required this.use24Hour,
     required this.selectingHours,
     required this.selectedValue,
     required this.palette,
   });
 
+  final bool use24Hour;
   final bool selectingHours;
   final int selectedValue;
   final ClockyPalette palette;
+
+  bool get _isSelectedInner =>
+      use24Hour && selectingHours && selectedValue >= 1 && selectedValue <= 12;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
-    final labelRadius = radius - 26;
+    final outerLabelRadius = radius - 24;
+    final innerLabelRadius = radius - 58;
 
-    // Dial circle
+    // Dial background circle
     canvas.drawCircle(
       center,
       radius,
       Paint()..color = palette.ringTrack,
     );
 
-    // Selected angle
+    // Hand angle & tip radius
     final fraction = selectingHours
         ? (selectedValue % 12) / 12.0
         : selectedValue / 60.0;
     final angle = fraction * 2 * math.pi - math.pi / 2;
+    final activeRadius = _isSelectedInner ? innerLabelRadius : outerLabelRadius;
     final tip = Offset(
-      center.dx + math.cos(angle) * labelRadius,
-      center.dy + math.sin(angle) * labelRadius,
+      center.dx + math.cos(angle) * activeRadius,
+      center.dy + math.sin(angle) * activeRadius,
     );
 
     // Hand line
@@ -746,44 +818,95 @@ class _ClockDialPainter extends CustomPainter {
         ..strokeWidth = 2.5
         ..strokeCap = StrokeCap.round,
     );
-
-    // Center dot
     canvas.drawCircle(center, 4.5, Paint()..color = palette.peachAccent);
+    canvas.drawCircle(
+      tip,
+      _isSelectedInner ? 15.5 : 17.5,
+      Paint()..color = palette.peachAccent,
+    );
 
-    // Tip highlight circle
-    canvas.drawCircle(tip, 18, Paint()..color = palette.peachAccent);
-
-    // Numbers around dial
+    // Outer ring labels
     for (var i = 0; i < 12; i++) {
-      final numVal = selectingHours ? (i == 0 ? 12 : i) : i * 5;
+      final int numVal;
+      final String text;
+      if (selectingHours && use24Hour) {
+        numVal = i == 0 ? 0 : i + 12;
+        text = numVal.toString().padLeft(2, '0');
+      } else if (selectingHours) {
+        numVal = i == 0 ? 12 : i;
+        text = '$numVal';
+      } else {
+        numVal = i * 5;
+        text = numVal.toString().padLeft(2, '0');
+      }
+
       final numAngle = (i / 12.0) * 2 * math.pi - math.pi / 2;
       final pos = Offset(
-        center.dx + math.cos(numAngle) * labelRadius,
-        center.dy + math.sin(numAngle) * labelRadius,
+        center.dx + math.cos(numAngle) * outerLabelRadius,
+        center.dy + math.sin(numAngle) * outerLabelRadius,
       );
       final isSelected = selectedValue == numVal;
-      final text = selectingHours
-          ? '$numVal'
-          : numVal.toString().padLeft(2, '0');
-      final tp = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color: isSelected ? palette.peachAccentInk : palette.inkPrimary,
-            fontFeatures: ClockyTheme.tabularFeatures,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
+      _paintLabel(
+        canvas,
+        pos,
+        text,
+        fontSize: 13,
+        isSelected: isSelected,
+        muted: false,
+      );
     }
+
+    // Inner ring labels for 24-hour mode (12, 1..11)
+    if (use24Hour && selectingHours) {
+      for (var i = 0; i < 12; i++) {
+        final numVal = i == 0 ? 12 : i;
+        final numAngle = (i / 12.0) * 2 * math.pi - math.pi / 2;
+        final pos = Offset(
+          center.dx + math.cos(numAngle) * innerLabelRadius,
+          center.dy + math.sin(numAngle) * innerLabelRadius,
+        );
+        final isSelected = selectedValue == numVal;
+        _paintLabel(
+          canvas,
+          pos,
+          '$numVal',
+          fontSize: 11.5,
+          isSelected: isSelected,
+          muted: !isSelected,
+        );
+      }
+    }
+  }
+
+  void _paintLabel(
+    Canvas canvas,
+    Offset pos,
+    String text, {
+    required double fontSize,
+    required bool isSelected,
+    required bool muted,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+          color: isSelected
+              ? palette.peachAccentInk
+              : (muted ? palette.inkSecondary : palette.inkPrimary),
+          fontFeatures: ClockyTheme.tabularFeatures,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
   }
 
   @override
   bool shouldRepaint(covariant _ClockDialPainter oldDelegate) {
-    return oldDelegate.selectingHours != selectingHours ||
+    return oldDelegate.use24Hour != use24Hour ||
+        oldDelegate.selectingHours != selectingHours ||
         oldDelegate.selectedValue != selectedValue ||
         oldDelegate.palette != palette;
   }

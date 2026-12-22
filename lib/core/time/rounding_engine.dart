@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 class RoundingEngine {
   const RoundingEngine._();
 
@@ -94,6 +96,24 @@ class RoundingEngine {
       default:
         return 'Monday';
     }
+  }
+
+  static String formatClockTime(DateTime dateTime, {required bool use24Hour}) {
+    return DateFormat(use24Hour ? 'HH:mm' : 'h:mm a').format(dateTime);
+  }
+
+  static String formatHourMinute(
+    int hour24,
+    int minute, {
+    required bool use24Hour,
+  }) {
+    final mm = minute.toString().padLeft(2, '0');
+    if (use24Hour) {
+      return '${hour24.toString().padLeft(2, '0')}:$mm';
+    }
+    final period = hour24 >= 12 ? 'PM' : 'AM';
+    final h12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+    return '$h12:$mm $period';
   }
 
   static String weekdayShort(int weekday) {

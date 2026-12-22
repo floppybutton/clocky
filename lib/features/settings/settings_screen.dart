@@ -60,6 +60,7 @@ class SettingsScreen extends StatelessWidget {
     final controller = context.watch<ClockyController>();
     final settings = controller.settings;
     final p = ClockyPalette.of(context);
+    final use24Hour = MediaQuery.alwaysUse24HourFormatOf(context);
 
     final topInset = MediaQuery.paddingOf(context).top;
 
@@ -188,9 +189,11 @@ class SettingsScreen extends StatelessWidget {
                           Icon(Icons.auto_fix_high_rounded,
                               size: 18, color: p.peachAccent),
                           const SizedBox(width: 8),
-                          Text(
-                            'Punch Alignment & Rounding',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              'Punch Alignment & Rounding',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
                         ],
                       ),
@@ -270,9 +273,11 @@ class SettingsScreen extends StatelessWidget {
                           Icon(Icons.calendar_view_week_rounded,
                               size: 18, color: p.peachAccent),
                           const SizedBox(width: 8),
-                          Text(
-                            'Workweek & Quotas',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              'Workweek & Quotas',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
                         ],
                       ),
@@ -470,9 +475,11 @@ class SettingsScreen extends StatelessWidget {
                           Icon(Icons.notifications_active_rounded,
                               size: 18, color: p.peachAccent),
                           const SizedBox(width: 8),
-                          Text(
-                            'Clocked-In Notification Shade',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              'Clocked-In Notification Shade',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
                         ],
                       ),
@@ -561,7 +568,7 @@ class SettingsScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Clocked In · Since 8:06 AM',
+                                'Clocked In · Since ${RoundingEngine.formatHourMinute(8, 6, use24Hour: use24Hour)}',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -596,9 +603,11 @@ class SettingsScreen extends StatelessWidget {
                           Icon(Icons.palette_rounded,
                               size: 18, color: p.peachAccent),
                           const SizedBox(width: 8),
-                          Text(
-                            'Appearance',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              'Appearance',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
                         ],
                       ),
@@ -661,12 +670,14 @@ class SettingsScreen extends StatelessWidget {
                           Icon(Icons.table_chart_rounded,
                               size: 18, color: p.highlightCardInk),
                           const SizedBox(width: 8),
-                          Text(
-                            'Export Time Cards (CSV)',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: p.highlightCardInk,
+                          Expanded(
+                            child: Text(
+                              'Export Time Cards (CSV)',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: p.highlightCardInk,
+                              ),
                             ),
                           ),
                         ],

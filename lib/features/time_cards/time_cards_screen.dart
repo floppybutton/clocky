@@ -19,8 +19,12 @@ class TimeCardsScreen extends StatefulWidget {
   State<TimeCardsScreen> createState() => _TimeCardsScreenState();
 }
 
-class _TimeCardsScreenState extends State<TimeCardsScreen> {
+class _TimeCardsScreenState extends State<TimeCardsScreen>
+    with AutomaticKeepAliveClientMixin {
   int _weekOffset = 0;
+
+  @override
+  bool get wantKeepAlive => true;
 
   DateTime _selectedWeekStart(ClockyController controller) {
     final base = WeekCalculator.weekStartFor(
@@ -103,10 +107,12 @@ class _TimeCardsScreenState extends State<TimeCardsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final controller = context.watch<ClockyController>();
     final p = ClockyPalette.of(context);
     final settings = controller.settings;
     final now = controller.now;
+    final use24Hour = MediaQuery.alwaysUse24HourFormatOf(context);
 
     final weekStart = _selectedWeekStart(controller);
     final weekEndDisplay = weekStart.add(const Duration(days: 6));
@@ -114,7 +120,7 @@ class _TimeCardsScreenState extends State<TimeCardsScreen> {
     final weekWorked = WeekCalculator.totalWorked(weekShifts, now);
     final weekTarget = controller.weeklyTargetFor(weekStart);
     final weekOverride = controller.weekGoalFor(weekStart);
-    final diff = weekTarget - weekWorked;
+    final diff = weekTarget - Duration(minutes: weekWorked.inMinutes);
     final isGoalMet = diff <= Duration.zero && weekTarget > Duration.zero;
     final dayGroups = WeekCalculator.groupWeekByDay(
       weekShifts: weekShifts,
@@ -123,16 +129,16 @@ class _TimeCardsScreenState extends State<TimeCardsScreen> {
 
     final rangeStr =
         '${DateFormat('MMM d').format(weekStart)} – ${DateFormat('MMM d, yyyy').format(weekEndDisplay)}';
-    final timeFmt = DateFormat('h:mm a');
 
     final topInset = MediaQuery.paddingOf(context).top;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Stack(
       children: [
         ListView(
           primary: false,
           physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(18, topInset + 16, 18, 130),
+          padding: EdgeInsets.fromLTRB(18, topInset + 16, 18, bottomInset + 164),
           children: [
                     // Header
                     Row(
@@ -401,15 +407,25 @@ class _TimeCardsScreenState extends State<TimeCardsScreen> {
                                 const SizedBox(height: 10),
                                 ...group.shifts.map((shift) {
                                   final duration = shift.alignedDurationAt(now);
-                                  final inStr =
-                                      timeFmt.format(shift.alignedClockIn);
+                                  final inStr = RoundingEngine.formatClockTime(
+                                    shift.alignedClockIn,
+                                    use24Hour: use24Hour,
+                                  );
                                   final outStr = shift.alignedClockOut != null
-                                      ? timeFmt.format(shift.alignedClockOut!)
+                                      ? RoundingEngine.formatClockTime(
+                                          shift.alignedClockOut!,
+                                          use24Hour: use24Hour,
+                                        )
                                       : 'Active';
-                                  final rawIn =
-                                      timeFmt.format(shift.rawClockIn);
+                                  final rawIn = RoundingEngine.formatClockTime(
+                                    shift.rawClockIn,
+                                    use24Hour: use24Hour,
+                                  );
                                   final rawOut = shift.rawClockOut != null
-                                      ? timeFmt.format(shift.rawClockOut!)
+                                      ? RoundingEngine.formatClockTime(
+                                          shift.rawClockOut!,
+                                          use24Hour: use24Hour,
+                                        )
                                       : 'Now';
                                   final hasOverride = shift.clockInOverridden ||
                                       shift.clockOutOverridden;
@@ -568,10 +584,10 @@ class _TimeCardsScreenState extends State<TimeCardsScreen> {
           ],
         ),
 
-        // Floating borderless "+ Add Shift" pill
+        // Floating borderless "+ Add Shift" pill positioned cleanly above the tab bar
         Positioned(
           right: 20,
-          bottom: 92,
+          bottom: bottomInset + 88,
           child: BorderlessPillButton(
             key: const Key('add_shift_fab'),
             label: 'Add Shift',

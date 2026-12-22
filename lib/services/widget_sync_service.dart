@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
-import 'package:intl/intl.dart';
 
 import '../core/time/rounding_engine.dart';
 import '../core/time/week_calculator.dart';
@@ -45,10 +44,10 @@ class HomeWidgetSyncService implements ClockyWidgetSyncService {
     if (kIsWeb) return;
     try {
       final isClockedIn = activeShift != null;
-      final timeFmt = DateFormat('h:mm a');
+      final use24h = PlatformDispatcher.instance.alwaysUse24HourFormat;
 
       final statusLabel = isClockedIn
-          ? 'Clocked In · ${timeFmt.format(activeShift.alignedClockIn)}'
+          ? 'Clocked In · ${RoundingEngine.formatClockTime(activeShift.alignedClockIn, use24Hour: use24h)}'
           : 'Off the Clock';
       final todayLabel =
           '${RoundingEngine.formatHm(metrics.dailyWorked)} / ${RoundingEngine.formatHm(metrics.dailyTarget)}';

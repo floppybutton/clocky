@@ -44,6 +44,31 @@ class _ClockyHomeShell extends StatefulWidget {
 
 class _ClockyHomeShellState extends State<_ClockyHomeShell> {
   int _tabIndex = 0;
+  late final PageController _pageController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _tabIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goToTab(int index) {
+    if (_tabIndex == index) return;
+    setState(() => _tabIndex = index);
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,20 +86,27 @@ class _ClockyHomeShellState extends State<_ClockyHomeShell> {
       );
     }
 
-    final pages = [
-      DashboardScreen(
-        onOpenTimeCards: () => setState(() => _tabIndex = 1),
-        onOpenSettings: () => setState(() => _tabIndex = 2),
-      ),
-      const TimeCardsScreen(),
-      const SettingsScreen(),
-    ];
-
     return ClockyBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
-        body: IndexedStack(index: _tabIndex, children: pages),
+        body: PageView(
+          controller: _pageController,
+          physics: const BouncingScrollPhysics(),
+          onPageChanged: (index) {
+            if (_tabIndex != index) {
+              setState(() => _tabIndex = index);
+            }
+          },
+          children: [
+            DashboardScreen(
+              onOpenTimeCards: () => _goToTab(1),
+              onOpenSettings: () => _goToTab(2),
+            ),
+            const TimeCardsScreen(),
+            const SettingsScreen(),
+          ],
+        ),
         bottomNavigationBar: SafeArea(
           top: false,
           child: Padding(
@@ -102,19 +134,19 @@ class _ClockyHomeShellState extends State<_ClockyHomeShell> {
                         icon: Icons.donut_large_rounded,
                         label: 'Overview',
                         selected: _tabIndex == 0,
-                        onTap: () => setState(() => _tabIndex = 0),
+                        onTap: () => _goToTab(0),
                       ),
                       _NavPillItem(
                         icon: Icons.view_agenda_rounded,
                         label: 'Time Cards',
                         selected: _tabIndex == 1,
-                        onTap: () => setState(() => _tabIndex = 1),
+                        onTap: () => _goToTab(1),
                       ),
                       _NavPillItem(
                         icon: Icons.tune_rounded,
                         label: 'Settings',
                         selected: _tabIndex == 2,
-                        onTap: () => setState(() => _tabIndex = 2),
+                        onTap: () => _goToTab(2),
                       ),
                     ],
                   ),

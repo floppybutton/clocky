@@ -48,12 +48,19 @@ void main() {
     expect(find.textContaining('8:06 AM'), findsWidgets);
     expect(find.textContaining('Raw 8:04 AM'), findsOneWidget);
 
-    // Tap shift to edit and toggle manual exact override
+    // Tap shift to edit: Auto-Align switch starts ON (true), turning it OFF enables Manual Exact
     await tester.tap(find.textContaining('8:06 AM').first);
     await tester.pumpAndSettle();
 
+    final autoAlignSwitch = tester.widget<Switch>(
+      find.byKey(const Key('shift_override_switch')),
+    );
+    expect(autoAlignSwitch.value, isTrue);
+
     await tester.tap(find.byKey(const Key('shift_override_switch')));
     await tester.pumpAndSettle();
+    expect(find.text('Manual Mode: Exact Times'), findsOneWidget);
+
     await tester.tap(find.text('Save Changes'));
     await tester.pumpAndSettle();
 
@@ -70,6 +77,60 @@ void main() {
 
     expect(find.byKey(const Key('typed_hour_field')), findsOneWidget);
     expect(find.byKey(const Key('typed_minute_field')), findsOneWidget);
+  });
+
+  testWidgets('24-hour system format & horizontal tab swiping work seamlessly',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final now = DateTime(2026, 12, 22, 15, 30);
+    final controller = ClockyController(
+      repository: InMemoryClockyRepository(),
+      settingsRepository: InMemorySettingsRepository(),
+      nowProvider: () => now,
+      enableLiveTicker: false,
+    );
+    await controller.load();
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(400, 860),
+          alwaysUse24HourFormat: true,
+        ),
+        child: ClockyApp(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 24-hour clock displayed on hero card (no AM/PM)
+    expect(find.text('15:30'), findsOneWidget);
+    expect(find.text('3:30 PM'), findsNothing);
+
+    // Horizontal swipe left from Overview -> Time Cards
+    await tester.fling(find.byType(PageView), const Offset(-320, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('add_shift_fab')), findsOneWidget);
+
+    // Horizontal swipe left again -> Settings
+    await tester.fling(find.byType(PageView), const Offset(-320, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Time Entry Method'), findsOneWidget);
+
+    // Preview Typed picker in 24h mode -> shows 00-23 hint and no AM/PM
+    await tester.tap(find.text('Typed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Enter hours (00–23) and minutes (00–59)'),
+      findsOneWidget,
+    );
+    expect(find.text('AM'), findsNothing);
+    expect(find.text('PM'), findsNothing);
   });
 
   testWidgets('Holiday Week badge wraps cleanly without overflow on narrow phones',
