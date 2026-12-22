@@ -253,57 +253,36 @@ class DashboardScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 28),
 
-                        // Center focal circle/timer readout
+                        // Center focal timer / clock readout
                         Center(
-                          child: Column(
-                            children: [
-                              Text(
-                                active != null
-                                    ? RoundingEngine.formatStopwatch(
-                                        active.liveElapsedAt(now),
-                                      )
-                                    : RoundingEngine.formatClockTime(
-                                        now,
-                                        use24Hour: use24Hour,
-                                      ),
-                                style: const TextStyle(
-                                  fontSize: 38,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: -1,
-                                  fontFeatures: ClockyTheme.tabularFeatures,
-                                  shadows: [
-                                    Shadow(
-                                      color: Color(0x661C1730),
-                                      blurRadius: 12,
-                                      offset: Offset(0, 3),
-                                    ),
-                                  ],
+                          child: Text(
+                            active != null
+                                ? RoundingEngine.formatStopwatch(
+                                    active.liveElapsedAt(now),
+                                  )
+                                : RoundingEngine.formatClockTime(
+                                    now,
+                                    use24Hour: use24Hour,
+                                  ),
+                            style: const TextStyle(
+                              fontSize: 40,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: -1,
+                              fontFeatures: ClockyTheme.tabularFeatures,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0x661C1730),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 3),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                active != null
-                                    ? _activeSubtitle(
-                                        active,
-                                        use24Hour,
-                                        settings.showRawTimestamps,
-                                      )
-                                    : 'Adjusts punches to ${RoundingEngine.incrementLabel(settings.defaultRoundingMinutes)}',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                  fontFeatures: ClockyTheme.tabularFeatures,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 28),
 
                         // Action Buttons Row
                         Row(
@@ -629,11 +608,15 @@ class DashboardScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Text(
-                            "Today's Punches",
-                            style: Theme.of(context).textTheme.titleMedium,
+                          Expanded(
+                            child: Text(
+                              "Today's Punches",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: 8),
                           GestureDetector(
                             onTap: () =>
                                 _openShiftEditor(context, controller),
@@ -819,27 +802,5 @@ class DashboardScreen extends StatelessWidget {
                 ),
       ],
     );
-  }
-
-  String _activeSubtitle(
-    ShiftEntry active,
-    bool use24Hour,
-    bool showRaw,
-  ) {
-    final alignedStr = RoundingEngine.formatClockTime(
-      active.alignedClockIn,
-      use24Hour: use24Hour,
-    );
-    if (!showRaw) {
-      return 'In since $alignedStr';
-    }
-    final rawStr = RoundingEngine.formatClockTime(
-      active.rawClockIn,
-      use24Hour: use24Hour,
-    );
-    if (alignedStr == rawStr) {
-      return 'In since $alignedStr${active.clockInOverridden ? ' (Exact)' : ''}';
-    }
-    return 'Adjusted $alignedStr · actual $rawStr';
   }
 }
