@@ -25,3 +25,15 @@ storeFile=upload-keystore.jks
 flutter build appbundle --release
 ```
 The Play Store upload artifact will be generated at `build/app/outputs/bundle/release/app-release.aab`.
+
+## 5. In-App Purchase Product IDs (Google Play & App Store Connect)
+Create these four **One-time / Non-Consumable** products in both Google Play Console (*Monetize → Products → One-time products*) and App Store Connect (*In-App Purchases*) after uploading your first `.aab`:
+
+| Product ID | Tier Label | Suggested Price |
+|---|---|---|
+| `clocky_supporter_tier_1` | Standard (pre-selected) | \$2.99 |
+| `clocky_supporter_tier_2` | Kind | \$5.00 |
+| `clocky_supporter_tier_3` | Generous | \$10.00 |
+| `clocky_supporter_tier_4` | Champion | \$15.00 |
+
+Prices can be adjusted anytime in Play Console or App Store Connect — Clocky fetches live localized prices from the store automatically.

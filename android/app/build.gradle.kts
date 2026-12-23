@@ -54,6 +54,11 @@ android {
             }
         }
     }
+
+    lint {
+        // Avoids AGP Lint JavaDocParser JDK-21 List.removeLast() crash on JDK 17
+        checkReleaseBuilds = false
+    }
 }
 
 kotlin {

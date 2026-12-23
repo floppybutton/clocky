@@ -10,17 +10,29 @@ import '../../core/time/rounding_engine.dart';
 import '../../core/time/week_calculator.dart';
 import '../../data/models/app_settings.dart';
 import '../../state/clocky_controller.dart';
+import '../supporter/support_clocky_sheet.dart';
 import '../time_pickers/clocky_time_picker.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, this.safeTopInset = 0});
 
   final double safeTopInset;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  String _selectedTierId = 'clocky_supporter_tier_1';
 
   Future<void> _exportAllCsv(
     BuildContext context,
     ClockyController controller,
   ) async {
+    if (!controller.isSupporterUnlocked) {
+      await showSupportClockySheet(context, fromCsvExport: true);
+      return;
+    }
     try {
       await CsvExporter.exportAndShare(
         shifts: controller.shifts,
@@ -40,6 +52,10 @@ class SettingsScreen extends StatelessWidget {
     BuildContext context,
     ClockyController controller,
   ) async {
+    if (!controller.isSupporterUnlocked) {
+      await showSupportClockySheet(context, fromCsvExport: true);
+      return;
+    }
     final metrics = controller.currentMetrics;
     final weekShifts = controller.shiftsForWeek(metrics.weekStart);
     final key = WeekCalculator.dateKey(metrics.weekStart);
@@ -67,11 +83,16 @@ class SettingsScreen extends StatelessWidget {
     final use24Hour = MediaQuery.alwaysUse24HourFormatOf(context);
 
     final topInset = math.max(
-      safeTopInset,
+      widget.safeTopInset,
       math.max(
         MediaQuery.paddingOf(context).top,
         MediaQuery.viewPaddingOf(context).top,
       ),
+    );
+    final tiers = controller.supporterTiers;
+    final selectedTier = tiers.firstWhere(
+      (t) => t.productId == _selectedTierId,
+      orElse: () => tiers.first,
     );
 
     return ListView(
@@ -670,7 +691,126 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
-                // 6. CSV Export
+                // 6. Support Clocky (Optional Lifetime Goodwill Unlock)
+                AcrylicCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.favorite_rounded,
+                            size: 18,
+                            color: p.accentStrong,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              controller.isSupporterUnlocked
+                                  ? 'Clocky Supporter'
+                                  : 'Support Clocky',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          if (controller.isSupporterUnlocked)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.peachAccent.withValues(alpha: 0.24),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                'Unlocked ✓',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.accentStrong,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        controller.isSupporterUnlocked
+                            ? 'Thank you for supporting independent, ad-free software! Lifetime CSV exports are unlocked.'
+                            : 'Clocky is free and ad-free forever. If it helps your workday, leave a one-time goodwill tip to support development — and unlock CSV exports as a thank-you.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.38,
+                          color: p.inkSecondary,
+                        ),
+                      ),
+                      if (!controller.isSupporterUnlocked) ...[
+                        const SizedBox(height: 14),
+                        SupporterTierGrid(
+                          tiers: tiers,
+                          selectedProductId: _selectedTierId,
+                          onSelect: (id) =>
+                              setState(() => _selectedTierId = id),
+                        ),
+                        const SizedBox(height: 14),
+                        BorderlessPillButton(
+                          key: const Key('settings_support_buy_button'),
+                          label: controller.isPurchasePending
+                              ? 'Processing...'
+                              : 'Support Clocky · ${selectedTier.displayPrice}',
+                          icon: Icons.favorite_rounded,
+                          expanded: true,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          onPressed: controller.isPurchasePending
+                              ? null
+                              : () => controller
+                                  .buySupporterTier(selectedTier.productId),
+                        ),
+                        const SizedBox(height: 4),
+                        Center(
+                          child: TextButton(
+                            onPressed: controller.isPurchasePending
+                                ? null
+                                : () => controller.restoreSupporterPurchases(),
+                            child: Text(
+                              'Restore Previous Purchase',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: p.accentStrong,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (controller.supporterStatusMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.ringTrack,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            controller.supporterStatusMessage!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: p.inkPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // 7. CSV Export
                 HighlightBentoCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -690,11 +830,33 @@ class SettingsScreen extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if (!controller.isSupporterUnlocked)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    p.highlightCardInk.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                'Supporter',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.highlightCardInk,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Includes actual timestamps, adjusted times, overrides, durations, and decimal hours.',
+                        controller.isSupporterUnlocked
+                            ? 'Includes actual timestamps, adjusted times, overrides, durations, and decimal hours.'
+                            : 'Included as a thank-you with any one-time Support Clocky unlock.',
                         style: TextStyle(
                           fontSize: 12,
                           color: p.highlightCardMuted,
@@ -706,7 +868,9 @@ class SettingsScreen extends StatelessWidget {
                           Expanded(
                             child: BorderlessPillButton(
                               label: 'This Week',
-                              icon: Icons.ios_share_rounded,
+                              icon: controller.isSupporterUnlocked
+                                  ? Icons.ios_share_rounded
+                                  : Icons.favorite_outline_rounded,
                               backgroundColor: p.peachAccent,
                               foregroundColor: p.peachAccentInk,
                               expanded: true,
@@ -718,12 +882,15 @@ class SettingsScreen extends StatelessWidget {
                           Expanded(
                             child: BorderlessPillButton(
                               label: 'All History',
-                              icon: Icons.download_rounded,
+                              icon: controller.isSupporterUnlocked
+                                  ? Icons.download_rounded
+                                  : Icons.favorite_outline_rounded,
                               backgroundColor:
                                   p.highlightCardInk.withValues(alpha: 0.10),
                               foregroundColor: p.highlightCardInk,
                               expanded: true,
-                              onPressed: controller.shifts.isEmpty
+                              onPressed: (controller.isSupporterUnlocked &&
+                                      controller.shifts.isEmpty)
                                   ? null
                                   : () => _exportAllCsv(context, controller),
                             ),

@@ -173,4 +173,45 @@ void main() {
     expect(find.text('Custom Goal'), findsNothing);
     expect(find.text('40h 00m'), findsOneWidget);
   });
+
+  testWidgets('CSV button opens Support Clocky with pre-selected \$2.99 and selectable tiers',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ClockyController(
+      repository: InMemoryClockyRepository(),
+      settingsRepository: InMemorySettingsRepository(),
+      nowProvider: () => DateTime(2026, 12, 23, 9, 0),
+      enableLiveTicker: false,
+    );
+    await controller.load();
+
+    await tester.pumpWidget(ClockyApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    expect(controller.isSupporterUnlocked, isFalse);
+
+    // Go to Time Cards and tap CSV -> opens Support Clocky sheet
+    await tester.tap(find.text('Time Cards'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export_csv_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Support Clocky'), findsOneWidget);
+    expect(find.text('Support Clocky · \$2.99'), findsOneWidget);
+
+    // Select $10.00 tier and verify primary button updates
+    await tester.tap(find.byKey(const Key('tier_clocky_supporter_tier_3')));
+    await tester.pumpAndSettle();
+    expect(find.text('Support Clocky · \$10.00'), findsOneWidget);
+
+    // Complete simulated purchase -> permanently unlocks CSV export
+    await tester.tap(find.byKey(const Key('support_buy_button')));
+    await tester.pumpAndSettle();
+    expect(controller.isSupporterUnlocked, isTrue);
+    expect(find.text('Thank You for Supporting Clocky'), findsOneWidget);
+  });
 }

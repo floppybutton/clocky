@@ -10,6 +10,7 @@ import '../data/models/week_goal_override.dart';
 import '../data/repositories/clocky_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../services/notification_service.dart';
+import '../services/supporter_service.dart';
 import '../services/widget_sync_service.dart';
 
 class ClockyController extends ChangeNotifier {
@@ -18,17 +19,20 @@ class ClockyController extends ChangeNotifier {
     required this._settingsRepository,
     ClockyNotificationService? notificationService,
     ClockyWidgetSyncService? widgetSyncService,
+    ClockyBillingService? billingService,
     DateTime Function()? nowProvider,
     this._enableLiveTicker = true,
   })  : _notificationService =
             notificationService ?? NoopNotificationService(),
         _widgetSyncService = widgetSyncService ?? NoopWidgetSyncService(),
+        _billingService = billingService ?? FakeClockyBillingService(),
         _nowProvider = nowProvider ?? DateTime.now;
 
   final ClockyRepository _repository;
   final SettingsRepository _settingsRepository;
   final ClockyNotificationService _notificationService;
   final ClockyWidgetSyncService _widgetSyncService;
+  final ClockyBillingService _billingService;
   final DateTime Function() _nowProvider;
   final bool _enableLiveTicker;
 
@@ -36,10 +40,16 @@ class ClockyController extends ChangeNotifier {
   Map<String, WeekGoalOverride> _weekGoals = const {};
   AppSettings _settings = const AppSettings();
   bool _isLoaded = false;
+  bool _isSupporterUnlocked = false;
+  String? _supporterStatusMessage;
   Timer? _ticker;
   int _lastSyncedMinute = -1;
 
   bool get isLoaded => _isLoaded;
+  bool get isSupporterUnlocked => _isSupporterUnlocked;
+  bool get isPurchasePending => _billingService.isPurchasePending;
+  List<SupporterTier> get supporterTiers => _billingService.tiers;
+  String? get supporterStatusMessage => _supporterStatusMessage;
   List<ShiftEntry> get shifts => List.unmodifiable(_shifts);
   Map<String, WeekGoalOverride> get weekGoals => Map.unmodifiable(_weekGoals);
   AppSettings get settings => _settings;
@@ -90,11 +100,25 @@ class ClockyController extends ChangeNotifier {
       _settingsRepository.load(),
       _repository.getAllShifts(),
       _repository.getAllWeekGoals(),
+      _billingService.loadCachedUnlock(),
     ]);
     _settings = results[0] as AppSettings;
     _shifts = results[1] as List<ShiftEntry>;
     _weekGoals = results[2] as Map<String, WeekGoalOverride>;
+    _isSupporterUnlocked = results[3] as bool;
     _isLoaded = true;
+
+    await _billingService.init(
+      onUnlockedChanged: (unlocked) {
+        _isSupporterUnlocked = unlocked;
+        notifyListeners();
+      },
+      onStatusMessage: (msg) {
+        _supporterStatusMessage = msg;
+        notifyListeners();
+      },
+      onStateChanged: notifyListeners,
+    );
 
     await _notificationService.init(
       onAction: (actionId) async {
@@ -287,9 +311,24 @@ class ClockyController extends ChangeNotifier {
     ]);
   }
 
+  Future<void> buySupporterTier(String productId) async {
+    await _billingService.buyTier(productId);
+  }
+
+  Future<void> restoreSupporterPurchases() async {
+    await _billingService.restorePurchases();
+  }
+
+  void clearSupporterMessage() {
+    if (_supporterStatusMessage == null) return;
+    _supporterStatusMessage = null;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _ticker?.cancel();
+    _billingService.dispose();
     super.dispose();
   }
 }

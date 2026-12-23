@@ -12,6 +12,7 @@ import '../../core/time/week_calculator.dart';
 import '../../data/models/shift_entry.dart';
 import '../../state/clocky_controller.dart';
 import '../dashboard/week_goal_sheet.dart';
+import '../supporter/support_clocky_sheet.dart';
 import 'shift_editor_sheet.dart';
 
 class TimeCardsScreen extends StatefulWidget {
@@ -89,6 +90,10 @@ class _TimeCardsScreenState extends State<TimeCardsScreen>
     List<ShiftEntry> weekShifts,
     Duration target,
   ) async {
+    if (!controller.isSupporterUnlocked) {
+      await showSupportClockySheet(context, fromCsvExport: true);
+      return;
+    }
     final key = WeekCalculator.dateKey(weekStart);
     final weekEnd = weekStart.add(const Duration(days: 6));
     final periodLabel =
@@ -173,14 +178,17 @@ class _TimeCardsScreenState extends State<TimeCardsScreen>
                         BorderlessPillButton(
                           key: const Key('export_csv_button'),
                           label: 'CSV',
-                          icon: Icons.ios_share_rounded,
+                          icon: controller.isSupporterUnlocked
+                              ? Icons.ios_share_rounded
+                              : Icons.favorite_outline_rounded,
                           backgroundColor: p.ringTrack,
                           foregroundColor: p.inkPrimary,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 13,
                             vertical: 9,
                           ),
-                          onPressed: weekShifts.isEmpty
+                          onPressed: (controller.isSupporterUnlocked &&
+                                  weekShifts.isEmpty)
                               ? null
                               : () => _exportCsv(
                                     context,
