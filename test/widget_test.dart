@@ -1,6 +1,12 @@
 import 'package:clocky/app/clocky_app.dart';
+import 'package:clocky/core/export/csv_exporter.dart';
+import 'package:clocky/core/export/csv_importer.dart';
+import 'package:clocky/data/models/app_settings.dart';
+import 'package:clocky/data/models/shift_entry.dart';
+import 'package:clocky/data/models/week_goal_override.dart';
 import 'package:clocky/data/repositories/clocky_repository.dart';
 import 'package:clocky/data/repositories/settings_repository.dart';
+import 'package:clocky/features/settings/import_csv_sheet.dart';
 import 'package:clocky/state/clocky_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -208,10 +214,141 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Support Clocky · \$10.00'), findsOneWidget);
 
-    // Complete simulated purchase -> permanently unlocks CSV export
+    // Complete simulated purchase -> permanently unlocks CSV export & import
     await tester.tap(find.byKey(const Key('support_buy_button')));
     await tester.pumpAndSettle();
     expect(controller.isSupporterUnlocked, isTrue);
     expect(find.text('Thank You for Supporting Clocky'), findsOneWidget);
+  });
+
+  testWidgets('Import CSV Backup in Settings is gated behind Support Clocky for free users',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ClockyController(
+      repository: InMemoryClockyRepository(),
+      settingsRepository: InMemorySettingsRepository(),
+      nowProvider: () => DateTime(2026, 12, 23, 9, 0),
+      enableLiveTicker: false,
+    );
+    await controller.load();
+
+    await tester.pumpWidget(ClockyApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    // Navigate to Settings and scroll down to the CSV Backup & Restore card
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    final importBtn = find.byKey(const Key('settings_import_csv_button'));
+    final settingsScrollable = find.descendant(
+      of: find.byType(ListView).last,
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      importBtn,
+      300,
+      scrollable: settingsScrollable,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(importBtn);
+    await tester.pumpAndSettle();
+
+    // Paywall sheet opens for non-supporters
+    expect(find.byKey(const Key('support_buy_button')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('support_buy_button')),
+        matching: find.text('Support Clocky · \$2.99'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Import CSV sheet displays detected Clocky policy and applies it on confirm',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final csv = CsvExporter.generateCsv(
+      shifts: [
+        ShiftEntry(
+          id: 's1',
+          rawClockIn: DateTime(2026, 12, 22, 8, 2, 0),
+          alignedClockIn: DateTime(2026, 12, 22, 8, 0),
+          rawClockOut: DateTime(2026, 12, 22, 16, 4, 0),
+          alignedClockOut: DateTime(2026, 12, 22, 16, 6),
+        ),
+      ],
+      now: DateTime(2026, 12, 23, 9, 0),
+      settings: const AppSettings(
+        defaultWeeklyTargetMinutes: 32 * 60,
+        weekStartDay: DateTime.sunday,
+        defaultRoundingMinutes: 6,
+      ),
+      weekGoals: const [
+        WeekGoalOverride(
+          weekStartIso: '2026-12-20',
+          targetMinutes: 24 * 60,
+          label: 'Holiday Week',
+        ),
+      ],
+    );
+
+    final controller = ClockyController(
+      repository: InMemoryClockyRepository(),
+      settingsRepository: InMemorySettingsRepository(),
+      nowProvider: () => DateTime(2026, 12, 23, 9, 0),
+      enableLiveTicker: false,
+    );
+    await controller.load();
+
+    final parsed = CsvImporter.parse(
+      csv,
+      currentSettings: controller.settings,
+      sourceFileName: 'clocky_all_shifts.csv',
+    );
+    final preview = controller.previewCsvImport(parsed);
+
+    ImportCsvConfirmation? confirmation;
+    await tester.pumpWidget(
+      ClockyApp(controller: controller),
+    );
+    await tester.pumpAndSettle();
+
+    final navigatorContext = tester.element(find.byType(PageView));
+    showImportCsvSheet(navigatorContext, preview: preview).then((res) {
+      confirmation = res;
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('Import CSV Backup'), findsOneWidget);
+    expect(find.text('Clocky Policy Detected'), findsOneWidget);
+    expect(find.text('1 new shift ready to restore'), findsOneWidget);
+    expect(find.text('1 custom week goal'), findsOneWidget);
+
+    final policySwitch = tester.widget<Switch>(
+      find.byKey(const Key('import_apply_policy_switch')),
+    );
+    expect(policySwitch.value, isTrue);
+
+    await tester.tap(find.byKey(const Key('confirm_import_csv_button')));
+    await tester.pumpAndSettle();
+
+    expect(confirmation?.applyDetectedPolicy, isTrue);
+    await controller.importCsvPreview(
+      preview,
+      applyDetectedPolicy: confirmation!.applyDetectedPolicy,
+    );
+    expect(controller.shifts.length, 1);
+    expect(controller.settings.defaultWeeklyTargetMinutes, 32 * 60);
+    expect(controller.settings.weekStartDay, DateTime.sunday);
+    expect(controller.weekGoals['2026-12-20']?.label, 'Holiday Week');
   });
 }

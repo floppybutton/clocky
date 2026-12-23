@@ -85,10 +85,10 @@ class _SupportClockySheetState extends State<_SupportClockySheet> {
           const SizedBox(height: 8),
           Text(
             controller.isSupporterUnlocked
-                ? 'Your lifetime supporter unlock is active. CSV time card exports are unlocked forever!'
+                ? 'Your lifetime supporter unlock is active. CSV export, import, and automatic settings restore are unlocked forever!'
                 : widget.fromCsvExport
-                    ? 'Clocky is completely free and ad-free. CSV exports are included as a thank-you when you leave a one-time goodwill tip to support independent development.'
-                    : 'Clocky is built by an independent developer with no ads, no tracking, and no subscriptions. Choose any one-time tip below to support development and unlock CSV exports forever.',
+                    ? 'Clocky is completely free and ad-free. CSV export & import (with automatic settings carry-over) are included as a thank-you when you leave a one-time goodwill tip to support independent development.'
+                    : 'Clocky is built by an independent developer with no ads, no tracking, and no subscriptions. Choose any one-time tip below to support development and unlock CSV export & import forever.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,
@@ -106,7 +106,7 @@ class _SupportClockySheetState extends State<_SupportClockySheet> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Every tier unlocks the exact same lifetime CSV export — higher tiers simply leave an extra tip.',
+              'Every tier unlocks the exact same lifetime CSV export & import — higher tiers simply leave an extra tip.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11.5, color: p.inkSecondary),
             ),

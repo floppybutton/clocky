@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/export/csv_importer.dart';
 import '../core/time/rounding_engine.dart';
 import '../core/time/week_calculator.dart';
 import '../data/models/app_settings.dart';
@@ -270,6 +271,61 @@ class ClockyController extends ChangeNotifier {
     await _settingsRepository.save(updated);
     await _syncPlatformSurfaces();
     notifyListeners();
+  }
+
+  CsvImportPreview previewCsvImport(CsvImportResult result) {
+    return CsvImporter.buildPreview(
+      result: result,
+      existingShifts: _shifts,
+    );
+  }
+
+  Future<CsvImportSummary> importCsvPreview(
+    CsvImportPreview preview, {
+    bool applyDetectedPolicy = true,
+  }) async {
+    for (final shift in preview.newShifts) {
+      await _repository.upsertShift(shift);
+    }
+
+    if (preview.newShifts.isNotEmpty) {
+      _shifts = [..._shifts, ...preview.newShifts]
+        ..sort((a, b) => b.alignedClockIn.compareTo(a.alignedClockIn));
+    }
+
+    var appliedSettings = false;
+    var importedWeekGoals = 0;
+
+    if (applyDetectedPolicy) {
+      final detectedSettings = preview.result.detectedSettings;
+      if (detectedSettings != null) {
+        _settings = detectedSettings;
+        await _settingsRepository.save(detectedSettings);
+        appliedSettings = true;
+      }
+
+      if (preview.result.detectedWeekGoals.isNotEmpty) {
+        final nextGoals = Map<String, WeekGoalOverride>.from(_weekGoals);
+        for (final goal in preview.result.detectedWeekGoals) {
+          await _repository.upsertWeekGoal(goal);
+          nextGoals[goal.weekStartIso] = goal;
+          importedWeekGoals++;
+        }
+        _weekGoals = nextGoals;
+      }
+    }
+
+    _syncTicker();
+    await _syncPlatformSurfaces();
+    notifyListeners();
+
+    return CsvImportSummary(
+      importedShifts: preview.newShifts.length,
+      skippedDuplicates:
+          preview.duplicateCount + preview.conflictingActiveCount,
+      appliedSettings: appliedSettings,
+      importedWeekGoals: importedWeekGoals,
+    );
   }
 
   void _syncTicker() {

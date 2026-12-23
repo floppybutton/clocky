@@ -5,8 +5,11 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../data/models/app_settings.dart';
 import '../../data/models/shift_entry.dart';
+import '../../data/models/week_goal_override.dart';
 import '../time/rounding_engine.dart';
+import 'csv_policy.dart';
 
 class CsvExporter {
   const CsvExporter._();
@@ -16,6 +19,8 @@ class CsvExporter {
     required DateTime now,
     Duration? targetDuration,
     String? periodLabel,
+    AppSettings? settings,
+    List<WeekGoalOverride> weekGoals = const [],
   }) {
     final dateFmt = DateFormat('yyyy-MM-dd');
     final timeFmt = DateFormat('HH:mm:ss');
@@ -70,6 +75,24 @@ class CsvExporter {
       ].map(_escape).join(','),
     );
 
+    if (settings != null) {
+      final policyToken = CsvPolicyCodec.encodeToken(
+        settings: settings,
+        weekGoals: weekGoals,
+      );
+      final summary = CsvPolicyCodec.formatSummaryLine(
+        settings,
+        weekGoalCount: weekGoals.length,
+      );
+      buffer.writeln(
+        [
+          CsvPolicyCodec.markerV1,
+          policyToken,
+          summary,
+        ].map(_escape).join(','),
+      );
+    }
+
     return buffer.toString();
   }
 
@@ -89,18 +112,23 @@ class CsvExporter {
     required String fileName,
     Duration? targetDuration,
     String? periodLabel,
+    AppSettings? settings,
+    List<WeekGoalOverride> weekGoals = const [],
   }) async {
     final content = generateCsv(
       shifts: shifts,
       now: now,
       targetDuration: targetDuration,
       periodLabel: periodLabel,
+      settings: settings,
+      weekGoals: weekGoals,
     );
     final file = await writeCsvFile(csvContent: content, fileName: fileName);
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'text/csv')],
-        subject: 'Clocky Time Card Export${periodLabel != null ? ' - $periodLabel' : ''}',
+        subject:
+            'Clocky Time Card Export${periodLabel != null ? ' - $periodLabel' : ''}',
       ),
     );
   }

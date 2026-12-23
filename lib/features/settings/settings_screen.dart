@@ -1,17 +1,21 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/theme/bento_widgets.dart';
 import '../../app/theme/clocky_theme.dart';
 import '../../core/export/csv_exporter.dart';
+import '../../core/export/csv_importer.dart';
 import '../../core/time/rounding_engine.dart';
 import '../../core/time/week_calculator.dart';
 import '../../data/models/app_settings.dart';
 import '../../state/clocky_controller.dart';
 import '../supporter/support_clocky_sheet.dart';
 import '../time_pickers/clocky_time_picker.dart';
+import 'import_csv_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, this.safeTopInset = 0});
@@ -39,6 +43,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         now: controller.now,
         fileName: 'clocky_all_shifts.csv',
         periodLabel: 'All Time',
+        settings: controller.settings,
+        weekGoals: controller.weekGoals.values.toList(),
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -59,6 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final metrics = controller.currentMetrics;
     final weekShifts = controller.shiftsForWeek(metrics.weekStart);
     final key = WeekCalculator.dateKey(metrics.weekStart);
+    final override = controller.weekGoalFor(metrics.weekStart);
     try {
       await CsvExporter.exportAndShare(
         shifts: weekShifts,
@@ -66,11 +73,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
         fileName: 'clocky_week_$key.csv',
         targetDuration: metrics.weeklyTarget,
         periodLabel: 'Week of $key',
+        settings: controller.settings,
+        weekGoals: [?override],
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Export failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _importCsv(
+    BuildContext context,
+    ClockyController controller,
+  ) async {
+    if (!controller.isSupporterUnlocked) {
+      await showSupportClockySheet(context, fromCsvExport: true);
+      return;
+    }
+    try {
+      final picked = await FilePicker.pickFile(
+        dialogTitle: 'Select Clocky CSV Backup',
+        type: FileType.any,
+      );
+      if (picked == null) return;
+
+      final bytes = await picked.readAsBytes();
+      final content = utf8.decode(bytes, allowMalformed: true);
+      final parsed = CsvImporter.parse(
+        content,
+        currentSettings: controller.settings,
+        sourceFileName: picked.name,
+      );
+      final preview = controller.previewCsvImport(parsed);
+
+      if (!context.mounted) return;
+      final confirm = await showImportCsvSheet(context, preview: preview);
+      if (confirm == null) return;
+
+      final summary = await controller.importCsvPreview(
+        preview,
+        applyDetectedPolicy: confirm.applyDetectedPolicy,
+      );
+
+      if (!context.mounted) return;
+      final parts = <String>[];
+      if (summary.importedShifts > 0) {
+        parts.add(
+          summary.importedShifts == 1
+              ? 'Restored 1 shift'
+              : 'Restored ${summary.importedShifts} shifts',
+        );
+      }
+      if (summary.appliedSettings) {
+        parts.add('applied detected settings');
+      }
+      if (summary.importedWeekGoals > 0) {
+        parts.add(
+          summary.importedWeekGoals == 1
+              ? '1 custom week goal'
+              : '${summary.importedWeekGoals} custom week goals',
+        );
+      }
+      final msg = parts.isEmpty
+          ? 'No new changes were imported.'
+          : '${parts.join(' · ')}.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } on FormatException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Import failed: $e')),
       );
     }
   }
@@ -736,8 +814,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         controller.isSupporterUnlocked
-                            ? 'Thank you for supporting independent, ad-free software! Lifetime CSV exports are unlocked.'
-                            : 'Clocky is free and ad-free forever. If it helps your workday, leave a one-time goodwill tip to support development — and unlock CSV exports as a thank-you.',
+                            ? 'Thank you for supporting independent, ad-free software! Lifetime CSV backup & restore are unlocked.'
+                            : 'Clocky is free and ad-free forever. If it helps your workday, leave a one-time goodwill tip to support development — and unlock CSV export & import as a thank-you.',
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.38,
@@ -810,7 +888,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                // 7. CSV Export
+                // 7. CSV Backup & Restore (Export & Import with Policy Carry-Over)
                 HighlightBentoCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -822,7 +900,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Export Time Cards (CSV)',
+                              'CSV Backup & Restore',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
@@ -855,8 +933,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 4),
                       Text(
                         controller.isSupporterUnlocked
-                            ? 'Includes actual timestamps, adjusted times, overrides, durations, and decimal hours.'
-                            : 'Included as a thank-you with any one-time Support Clocky unlock.',
+                            ? 'Exports include timestamps, durations, and an embedded settings policy so importing on a new device restores your setup automatically.'
+                            : 'Export time cards or restore clocking history & settings on a new device — included with any one-time Support Clocky unlock.',
                         style: TextStyle(
                           fontSize: 12,
                           color: p.highlightCardMuted,
@@ -896,6 +974,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      BorderlessPillButton(
+                        key: const Key('settings_import_csv_button'),
+                        label: 'Import CSV Backup',
+                        icon: controller.isSupporterUnlocked
+                            ? Icons.upload_file_rounded
+                            : Icons.favorite_outline_rounded,
+                        backgroundColor:
+                            p.highlightCardInk.withValues(alpha: 0.10),
+                        foregroundColor: p.highlightCardInk,
+                        expanded: true,
+                        onPressed: () => _importCsv(context, controller),
                       ),
                     ],
                   ),

@@ -98,6 +98,7 @@ class _TimeCardsScreenState extends State<TimeCardsScreen>
     final weekEnd = weekStart.add(const Duration(days: 6));
     final periodLabel =
         '${DateFormat('MMM d').format(weekStart)} - ${DateFormat('MMM d, yyyy').format(weekEnd)}';
+    final override = controller.weekGoalFor(weekStart);
     try {
       await CsvExporter.exportAndShare(
         shifts: weekShifts,
@@ -105,6 +106,8 @@ class _TimeCardsScreenState extends State<TimeCardsScreen>
         fileName: 'clocky_week_$key.csv',
         targetDuration: target,
         periodLabel: periodLabel,
+        settings: controller.settings,
+        weekGoals: [?override],
       );
     } catch (e) {
       if (!context.mounted) return;
