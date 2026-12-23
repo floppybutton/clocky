@@ -2,11 +2,8 @@
 
 Before uploading Clocky to **Google Play** or the **Apple App Store**, complete these quick one-time steps:
 
-## 1. Finalize Your Permanent App ID
-Google Play and the Apple App Store do not allow changing an app's ID after initial publication. Replace `com.clocky.clocky` with your permanent reverse-domain ID (e.g., `com.yourname.clocky`) in:
-- `android/app/build.gradle.kts` (`applicationId` and `namespace`)
-- `android/app/src/main/kotlin/...` package folder & declaration
-- `ios/Runner.xcodeproj/project.pbxproj` (`PRODUCT_BUNDLE_IDENTIFIER`)
+## 1. Permanent App ID
+Clocky is configured with `com.floppybutton.clocky` across Android (`android/app/build.gradle.kts`), iOS (`ios/Runner.xcodeproj/project.pbxproj`), and `codemagic.yaml`. Google Play and the Apple App Store lock this ID permanently after initial publication.
 
 ## 2. Generate Your Android Upload Keystore
 Run once (store the `.jks` file in a safe backed-up location outside the repo, or inside `android/app/` which is gitignored for `*.jks`):

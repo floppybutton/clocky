@@ -1,4 +1,4 @@
-package com.clocky.clocky
+package com.floppybutton.clocky
 
 import android.os.Bundle
 import androidx.core.view.WindowCompat

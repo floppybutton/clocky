@@ -38,7 +38,7 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.clocky.clocky
+        bundle_identifier: com.floppybutton.clocky
       flutter: stable
       xcode: latest
       cocoapods: default

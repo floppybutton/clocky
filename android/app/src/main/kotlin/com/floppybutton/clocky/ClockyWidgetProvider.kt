@@ -1,4 +1,4 @@
-package com.clocky.clocky
+package com.floppybutton.clocky
 
 import android.appwidget.AppWidgetManager
 import android.content.Context

@@ -14,7 +14,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.clocky.clocky"
+    namespace = "com.floppybutton.clocky"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -27,7 +27,7 @@ android {
     defaultConfig {
         // Before publishing to Google Play, update applicationId (and namespace/package)
         // to your permanent reverse-domain ID (e.g., com.yourname.clocky).
-        applicationId = "com.clocky.clocky"
+        applicationId = "com.floppybutton.clocky"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
